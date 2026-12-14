@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOP Assistant</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f8f7;color:#192a31;font:16px/1.55 system-ui;margin:0}
+main{max-width:760px;margin:4rem auto;padding:0 1.3rem}
+small{color:#245b56;font-weight:bold;letter-spacing:.1em}
+h1{font-size:clamp(1.9rem,6vw,3rem);line-height:1.12;margin:.45em 0}
+p{color:#43545b}form,section{background:white;border:1px solid #ccdcd8;border-radius:14px;padding:1.3rem;margin-top:1rem}
+label{display:block;font-weight:650;margin:.5rem 0 .25rem}
+input,select,textarea,button{font:inherit;padding:.55rem .75rem;border:1px solid #9ab3af;border-radius:8px}
+textarea{width:100%;resize:vertical}button{background:#154e48;color:#fff;cursor:pointer;margin-top:.7rem}
+a{color:#154e48}#result{white-space:pre-wrap}
+</style></head>
+<body><main><small>DEMO · SYNTHETIC POLICIES</small><h1>Internal Knowledge &amp; SOP Assistant</h1>
+<p>Search approved procedures by team and effective date. Every answer quotes its source; unsupported questions get a refusal.</p>
+<form id="form"><label for="team">Team</label><select id="team"><option>operations</option><option>finance</option><option>it</option></select>
+<label for="asOf">As of</label><input id="asOf" type="date" value="2026-12-14" required>
+<label for="question">Question</label><textarea id="question" maxlength="400" rows="3" required>When do I escalate a shipment delay?</textarea>
+<button>Find procedure</button></form>
+<section aria-live="polite"><strong id="status">Ready</strong><p id="result">Ask a question to see the policy excerpt.</p><a id="citation" hidden></a></section>
+<p>Team selection filters this demo corpus. It is not authentication.</p></main>
+<script>
+const byId = id => document.getElementById(id);
+byId('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = byId('status'), result = byId('result'), link = byId('citation');
+  const button=event.target.querySelector('button');
+  link.hidden=true; status.textContent='Searching…'; result.textContent=''; button.disabled=true;
+  const team=byId('team').value, as_of=byId('asOf').value;
+  try{
+    const res=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({team,as_of,question:byId('question').value})});
+    if(!res.ok) throw Error('Check your question and date, then try again.');
+    const data=await res.json();
+    status.textContent=data.status==='answered'?'Approved procedure':'No supported answer';
+    result.textContent=data.answer||data.reason;
+    if(data.citation){
+      const c=data.citation;
+      link.textContent=c.policy_id+' · v'+c.version+' · '+c.section+' · effective '+c.effective;
+      link.href='/api/policies/'+[team,c.policy_id,c.version,c.section_id].map(encodeURIComponent).join('/')+'?as_of='+encodeURIComponent(as_of);
+      link.hidden=false;
+    }
+  }catch(error){status.textContent='Unable to search';result.textContent=error.message;}
+  finally{button.disabled=false;}
+});
+</script></body></html>
